@@ -43,13 +43,11 @@ header{background:var(--bar);color:#f1f3f4;position:sticky;top:0;z-index:5;borde
 
 .sm{position:relative;flex:none;display:none}
 .xmas .sm{display:block}
-.top .sm{width:46px;height:52px;margin-left:18px}
-@media (max-width:699px){.top .sm{display:none!important}}
-.lbox .sm{width:92px;height:104px;margin:10px auto 18px}
-.sm .d{position:absolute;left:0;top:0;border-radius:50%;background:#fff;box-shadow:0 0 2px rgba(255,255,255,.6)}
-.lbox .sm .d{background:#f4f8fb;box-shadow:0 0 0 1px rgba(16,74,50,.12)}
+.sm.esq{position:fixed;right:14px;bottom:10px;width:72px;height:81px;z-index:45;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+@media (max-width:699px){.sm.esq{width:54px;height:61px;right:8px;bottom:6px}}
+.sm .d{position:absolute;left:0;top:0;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(16,74,50,.18)}
 .sm svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s;overflow:visible}
-.sm.ok svg{opacity:1}.sm .d{transition:opacity .6s}.sm.ok .d{opacity:0!important}.sm .bd{fill:#fff}.lbox .sm .bd{fill:#f4f8fb;stroke:#c9d6cf;stroke-width:.6}
+.sm.ok svg{opacity:1}.sm .d{transition:opacity .6s}.sm.ok .d{opacity:0!important}.sm .bd{fill:#fff;stroke:#c9d6cf;stroke-width:.6}
 .sm.ok .arm{transform-origin:31px 25px;animation:smw 1s ease-in-out infinite alternate}
 @keyframes smw{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
 @media print{.sm{display:none!important}}
@@ -243,7 +241,7 @@ const FIREBASE_CONFIG = {
 <body>
 <header><div class="xm" aria-hidden="true"></div>
   <div class="top">
-    <div class="brand"><span class="lg lg-w" role="img" aria-label="Grupo Cyreco"></span><span class="sep"></span>Control de Taller<span class="sm" aria-hidden="true"></span></div>
+    <div class="brand"><span class="lg lg-w" role="img" aria-label="Grupo Cyreco"></span><span class="sep"></span>Control de Taller</div>
     <button id="scanBtn" class="btn pri sm" type="button" hidden>📷 Escanear QR</button><a id="bkPill" class="pill" href="#indicadores" hidden style="background:#c4321f;color:#fff;font-weight:700;text-decoration:none">💾 Respaldo pendiente</a><span id="conn" class="conn">Conectando…</span><span id="roleTag" class="pill" style="background:rgba(255,255,255,.12);color:var(--y)"></span><span id="who" class="who"></span><button id="logout" class="btn ghost sm" type="button" hidden style="color:#fff;border-color:#4a5258">Salir</button>
   </div>
   <nav aria-label="Secciones">
@@ -566,7 +564,7 @@ const FIREBASE_CONFIG = {
 
 <div id="ov" hidden><div id="ovBox" role="dialog" aria-modal="true"><button class="btn ghost sm" id="ovX" type="button" aria-label="Cerrar">Cerrar</button><div id="ovBody"></div></div></div>
 <div id="login" hidden><div class="lbox card">
-  <div><span class="lg lg-c" role="img" aria-label="Grupo Cyreco"></span><b class="ltit brand" style="color:var(--ink);justify-content:center">Control de Taller</b></div><div class="sm" aria-hidden="true"></div>
+  <div><span class="lg lg-c" role="img" aria-label="Grupo Cyreco"></span><b class="ltit brand" style="color:var(--ink);justify-content:center">Control de Taller</b></div>
   <div id="setup" hidden>
     <h2>Falta configurar Firebase</h2>
     <ol class="steps"><li>Cree un proyecto en <b>console.firebase.google.com</b>.</li><li>Agregue una <b>app web</b> y copie el bloque <b>firebaseConfig</b>.</li><li>Abra este archivo (<b>index.html</b>) con el Bloc de notas y pegue el bloque donde dice <b>PEGUE AQUÍ LA CONFIGURACIÓN</b>.</li><li>Active <b>Authentication → Correo/contraseña</b> y cree los usuarios.</li><li>Cree <b>Firestore Database</b> y pegue las reglas de <b>firestore.rules</b>.</li></ol>
@@ -2153,7 +2151,7 @@ function run(el){const k=el.offsetWidth/46;if(!k)return;const ds=3.6*k*1.25;
  setTimeout(()=>{el.classList.remove('ok');dots.forEach((d,i)=>d.animate([{transform:`translate(${d.dataset.x}px,${d.dataset.y}px)`,opacity:1},
   {transform:`translate(${+d.dataset.x+(Math.random()*10-5)*k}px,${48*k}px) scale(.4)`,opacity:0}],{duration:1800,delay:Math.random()*700,easing:'ease-in',fill:'both'}))},t+9000);
  setTimeout(()=>run(el),t+13000)}
-const go=()=>document.querySelectorAll('.sm').forEach(el=>{if(el.offsetWidth)run(el);else new ResizeObserver((e,o)=>{if(el.offsetWidth){o.disconnect();run(el)}}).observe(el)});
+const go=()=>{const e=document.createElement('div');e.className='sm esq';e.setAttribute('aria-hidden','true');document.body.appendChild(e);[e].forEach(el=>{if(el.offsetWidth)run(el);else new ResizeObserver((e,o)=>{if(el.offsetWidth){o.disconnect();run(el)}}).observe(el)})};
 document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go()})();
 </script>
 </body>
