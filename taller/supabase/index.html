@@ -41,18 +41,6 @@ header{background:var(--bar);color:#f1f3f4;position:sticky;top:0;z-index:5;borde
 .xm .lu b:nth-child(4n+3){background:#5ee07a;color:#5ee07a;animation-delay:.8s}.xm .lu b:nth-child(4n){background:#6fb8ff;color:#6fb8ff;animation-delay:1.2s}
 @keyframes xml{from{opacity:.35;box-shadow:none}to{opacity:1;box-shadow:0 0 8px 2px currentColor}}
 
-.sm{position:relative;flex:none;display:none}
-.xmas .sm{display:block}
-.top .sm{width:46px;height:52px;margin-left:18px}
-@media (max-width:699px){.top .sm{display:none!important}}
-.lbox .sm{width:92px;height:104px;margin:10px auto 18px}
-.sm .d{position:absolute;left:0;top:0;border-radius:50%;background:#fff;box-shadow:0 0 2px rgba(255,255,255,.6)}
-.lbox .sm .d{background:#f4f8fb;box-shadow:0 0 0 1px rgba(16,74,50,.12)}
-.sm svg{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .6s;overflow:visible}
-.sm.ok svg{opacity:1}.sm .d{transition:opacity .6s}.sm.ok .d{opacity:0!important}.sm .bd{fill:#fff}.lbox .sm .bd{fill:#f4f8fb;stroke:#c9d6cf;stroke-width:.6}
-.sm.ok .arm{transform-origin:31px 25px;animation:smw 1s ease-in-out infinite alternate}
-@keyframes smw{from{transform:rotate(-8deg)}to{transform:rotate(14deg)}}
-@media print{.sm{display:none!important}}
 .xmas .lbox{position:relative}
 .xmas .lbox::after{content:"🎄 ¡Feliz Navidad y próspero Año Nuevo!";display:block;text-align:center;margin-top:14px;font-weight:600;color:var(--yd)}
 @media (prefers-reduced-motion:reduce){.xm i,.xm .lu b{animation:none}}
@@ -243,7 +231,7 @@ const FIREBASE_CONFIG = {
 <body>
 <header><div class="xm" aria-hidden="true"></div>
   <div class="top">
-    <div class="brand"><span class="lg lg-w" role="img" aria-label="Grupo Cyreco"></span><span class="sep"></span>Control de Taller<span class="sm" aria-hidden="true"></span></div>
+    <div class="brand"><span class="lg lg-w" role="img" aria-label="Grupo Cyreco"></span><span class="sep"></span>Control de Taller</div>
     <button id="scanBtn" class="btn pri sm" type="button" hidden>📷 Escanear QR</button><a id="bkPill" class="pill" href="#indicadores" hidden style="background:#c4321f;color:#fff;font-weight:700;text-decoration:none">💾 Respaldo pendiente</a><span id="conn" class="conn">Conectando…</span><span id="roleTag" class="pill" style="background:rgba(255,255,255,.12);color:var(--y)"></span><span id="who" class="who"></span><button id="logout" class="btn ghost sm" type="button" hidden style="color:#fff;border-color:#4a5258">Salir</button>
   </div>
   <nav aria-label="Secciones">
@@ -2125,35 +2113,6 @@ const go=()=>{const x=document.querySelector('header .xm');if(!x)return;let h=''
 const k=innerWidth<700?14:28;for(let i=0;i<k;i++){const z=6+Math.random()*8;
 h+=`<i style="left:${Math.random()*100}%;font-size:${z}px;--dx:${(Math.random()*40-20).toFixed(0)}px;animation-duration:${(5+Math.random()*6).toFixed(1)}s;animation-delay:-${(Math.random()*10).toFixed(1)}s">❄</i>`}
 h+='<div class="lu">'+'<b></b>'.repeat(Math.ceil(innerWidth/34))+'</div>';x.innerHTML=h};
-document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go()})();
-</script>
-<script>
-(()=>{if(!document.documentElement.classList.contains('xmas'))return;
-const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
-/* muñeco en un lienzo de 46x52: cuerpo, torso, cabeza */
-const C=[[23,42,10],[23,27,7.5],[23,15,5.5]],P=[];
-for(const[cx,cy,r]of C)for(let y=cy-r;y<=cy+r;y+=3.2)for(let x=cx-r;x<=cx+r;x+=3.2)if((x-cx)**2+(y-cy)**2<=r*r)P.push([x,y]);
-P.sort((a,b)=>b[1]-a[1]); /* se arma de abajo hacia arriba */
-const SVG='<svg viewBox="0 0 46 52">'+C.map(([x,y,r])=>`<circle class="bd" cx="${x}" cy="${y}" r="${r+.8}"/>`).join('')+'<g class="arm" stroke="#6b4a2b" stroke-width="1.4" stroke-linecap="round" fill="none"><path d="M31 25l9-6m-3 2l1-4m-1 4l4 0"/></g><path d="M15 25l-9-4m3 1l-2-3" stroke="#6b4a2b" stroke-width="1.4" stroke-linecap="round" fill="none"/>'+
-'<rect x="16" y="19.5" width="14" height="3.4" rx="1.6" fill="#d63a3a"/><rect x="25" y="21" width="3.4" height="8" rx="1.4" fill="#d63a3a"/>'+
-'<circle cx="21" cy="14" r=".9" fill="#222"/><circle cx="25" cy="14" r=".9" fill="#222"/><path d="M23 15.6l6 1.2-6 .9z" fill="#f28c28"/>'+
-'<circle cx="23" cy="26" r=".9" fill="#222"/><circle cx="23" cy="30" r=".9" fill="#222"/><circle cx="23" cy="38" r=".9" fill="#222"/>'+
-'<rect x="16.5" y="9.2" width="13" height="1.8" rx=".6" fill="#1b1b1b"/><rect x="18.5" y="2" width="9" height="7.6" rx="1" fill="#1b1b1b"/><rect x="18.5" y="6.6" width="9" height="1.6" fill="#d63a3a"/></svg>';
-function run(el){const k=el.offsetWidth/46;if(!k)return;const ds=3.6*k*1.25;
- el.innerHTML='';const dots=P.map(([x,y])=>{const d=document.createElement('i');d.className='d';
-  d.style.width=d.style.height=ds+'px';d.dataset.x=x*k-ds/2;d.dataset.y=y*k-ds/2;el.appendChild(d);return d});
- el.insertAdjacentHTML('beforeend',SVG);
- if(RM){dots.forEach(d=>d.style.transform=`translate(${d.dataset.x}px,${d.dataset.y}px)`);el.classList.add('ok');return}
- const top=-(el.getBoundingClientRect().top+20);let t=0;
- dots.forEach((d,i)=>{const x=+d.dataset.x,y=+d.dataset.y,sx=x+(Math.random()*80-40)*k;
-  d.animate([{transform:`translate(${sx}px,${top}px)`,opacity:0},{opacity:1,offset:.15},{transform:`translate(${x}px,${y}px)`,opacity:1}],
-   {duration:1400,delay:i*70,easing:'cubic-bezier(.3,.1,.5,1)',fill:'both'})});
- t=P.length*70+1400;
- setTimeout(()=>el.classList.add('ok'),t);
- setTimeout(()=>{el.classList.remove('ok');dots.forEach((d,i)=>d.animate([{transform:`translate(${d.dataset.x}px,${d.dataset.y}px)`,opacity:1},
-  {transform:`translate(${+d.dataset.x+(Math.random()*10-5)*k}px,${48*k}px) scale(.4)`,opacity:0}],{duration:1800,delay:Math.random()*700,easing:'ease-in',fill:'both'}))},t+9000);
- setTimeout(()=>run(el),t+13000)}
-const go=()=>document.querySelectorAll('.sm').forEach(el=>{if(el.offsetWidth)run(el);else new ResizeObserver((e,o)=>{if(el.offsetWidth){o.disconnect();run(el)}}).observe(el)});
 document.readyState==='loading'?addEventListener('DOMContentLoaded',go):go()})();
 </script>
 </body>
