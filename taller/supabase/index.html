@@ -27,6 +27,7 @@ header{background:var(--bar);color:#f1f3f4;position:sticky;top:0;z-index:5;borde
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px max(4vw,14px) 0;max-width:1300px;margin:auto}
 .brand{display:flex;align-items:center;gap:10px;font:700 22px/1 "Barlow Condensed",sans-serif}
 .brand svg{flex:none}
+.warn-t{color:var(--bad,#c0392b);font-weight:600}
 /* Navidad: solo del 1 dic al 6 ene (clase .xmas en <html>) */
 .xm{display:none}
 .xmas header{overflow:hidden}
@@ -277,6 +278,7 @@ const FIREBASE_CONFIG = {
         <label>Lectura al entrar (<span class="um">h / km</span>)<input type="number" name="lectIng" inputmode="decimal" min="0" step="any" required></label>
       </div>
       <div class="hint" id="ingCalc"></div>
+      <label id="kmIngL" hidden>Odómetro al entrar (km) · para el rendimiento de llantas<input type="number" name="kmIng" inputmode="decimal" min="0" step="any"></label>
       <label id="tipoL">Tipo de ingreso<select name="tipo"><option>Correctivo</option><option>Llantas</option><option>Revisión</option><option>Seguro / siniestro</option><option>Otro</option></select></label>
       <label id="servL" hidden>Servicio a realizar<select name="servPlan"><option>Servicio A</option><option>Servicio B</option><option>Servicio C</option><option>Servicio D</option></select></label>
       <label>Mecánico asignado<input name="mecAsig" list="dlMec" placeholder="Quién hará el trabajo"></label>
@@ -361,7 +363,7 @@ const FIREBASE_CONFIG = {
       <h3>Montadas</h3>
       <div id="lGroups"></div>
       <h3>Rendimiento por marca (llantas retiradas)</h3>
-      <div class="tblw scroll"><table class="stack" id="rTbl"><thead><tr><th>Marca</th><th class="n">Retiradas</th><th class="n">Promedio por llanta</th><th class="n cost">Costo por km / h</th></tr></thead><tbody></tbody></table></div>
+      <div class="tblw scroll"><table class="stack" id="rTbl"><thead><tr><th>Marca</th><th class="n">Retiradas</th><th class="n">Promedio por llanta</th><th class="n cost">Costo por km</th></tr></thead><tbody></tbody></table></div>
       <h3>Retiradas</h3>
       <div id="lrGroups"></div>
     </div>
@@ -379,7 +381,7 @@ const FIREBASE_CONFIG = {
         <label style="margin:0">Motivo del retiro<select id="posRetMot"></select></label></div>
       <div class="row2">
         <label>Fecha de instalación<input type="date" name="fInst" required></label>
-        <label>Lectura al instalar (<span class="um">h / km</span>)<input type="number" name="lectInst" inputmode="decimal" min="0" step="any" required></label>
+        <label>Kilometraje al instalar (km)<input type="number" name="lectInst" inputmode="decimal" min="0" step="any" required></label>
       </div>
       <div class="row2">
         <label>Marca<input name="marca" list="dlMarca" required></label>
@@ -612,7 +614,7 @@ function unit(code) {
   let b = BASE.get(c) || (EXTRA[key(c)] ? { ...EXTRA[key(c)] } : null);
   if (!b) return null;
   const e = EST[key(c)];
-  if (e) { b = { ...b }; for (const k of ['medida','ciclo','baseF','base','serv','cur','curF']) if (e[k] !== undefined) b[k] = e[k]; }
+  if (e) { b = { ...b }; for (const k of ['medida','ciclo','baseF','base','serv','cur','curF','km','kmF']) if (e[k] !== undefined) b[k] = e[k]; }
   return b;
 }
 function status(u) {
@@ -670,6 +672,11 @@ async function write(fn, btn) {
   } catch (e) { bad(e); return false; }
   finally { if (btn) btn.disabled = false; }
 }
+/* Llantas: siempre por km. Unidades por horas guardan su odómetro aparte (km/kmF). */
+const isKmU = u => !!u && u.medida === 'km';
+const kmCur = u => !u ? null : isKmU(u) ? (u.cur ?? null) : (u.km ?? null);
+const kmCurF = u => !u ? '' : isKmU(u) ? (u.curF || '') : (u.kmF || '');
+async function setKm(u, L, f) { if (!u || L == null) return; const c = kmCur(u), cf = kmCurF(u); if ((cf && f < cf) || (c != null && L < c)) return; await setEst(u.code, isKmU(u) ? { cur: L, curF: f } : { km: L, kmF: f }); }
 async function setEst(code, ch) { const k = key(code); const body = { ...(EST[k] || {}), ...ch, ts: Date.now() }; await db.doc('estado/' + k).set(body); EST[k] = body; }
 function fd(form) { const o = {}; new FormData(form).forEach((v, k) => o[k] = typeof v === 'string' ? v.trim() : v); return o; }
 function confirmBtn(btn, label, fn) { if (btn.dataset.sure) { fn(); return; } btn.dataset.sure = '1'; const old = btn.textContent; btn.textContent = label; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = old; } }, 4000); }
@@ -718,6 +725,7 @@ let ingEdit = null;
 function ingPreview() {
   const u = unit(fI.unidad.value);
   $$('#fIng .um').forEach(x => x.textContent = u ? u.medida : 'h / km');
+  $('#kmIngL').hidden = !u || isKmU(u); if (u && !isKmU(u)) fI.kmIng.placeholder = kmCur(u) != null ? 'Último: ' + nf(kmCur(u)) + ' km' : 'Lectura del odómetro';
   if (u && fI.unidad.value.trim().toUpperCase() !== u.code && document.activeElement !== fI.unidad) fI.unidad.value = u.code;
   const open = u && inTallerTipo(u.code, ingMode === 'P');
   $('#ingInfo').innerHTML = fI.unidad.value && !u ? '<span>Unidad no encontrada. Verifique el código o agréguela desde su ficha en Mantenimiento.</span>' : unitInfoHtml(u, open && (!ingEdit || open.id !== ingEdit) ? '<br><b>Esta unidad ya está en taller</b> (entró ' + esc(fD(open.fIng)) + ').' : '');
@@ -796,7 +804,7 @@ fI.addEventListener('submit', async e => {
   const s = u.base != null ? status({ ...u, cur: L }) : null;
   const P = ingMode === 'P' && !!CAN.prevmode;
   if (ingEdit && !CAN.edit) { toast('Su área no puede editar.'); return; }
-  const rec = { por: CUR_EMAIL, taller: CAN.vwonly ? 'Autozama' : (o.taller || 'Interno'), vw: isVW(u.code), unidad: u.code, equipo: u.equipo, medida: u.medida, fIng: o.fIng, lectIng: L, tipo: P ? 'Preventivo' : o.tipo, motivo: P ? `Preventivo ${o.servPlan}${o.motivo ? ' · ' + o.motivo : ''}` : o.motivo, servPlan: P ? o.servPlan : '', obsPrev: P ? o.motivo : '', mecAsig: o.mecAsig, condIng: o.condIng, conductor: o.conductor, reg: o.reg, faltaban: s && s.f != null ? s.f : null, ts: Date.now() };
+  const rec = { por: CUR_EMAIL, taller: CAN.vwonly ? 'Autozama' : (o.taller || 'Interno'), vw: isVW(u.code), unidad: u.code, equipo: u.equipo, medida: u.medida, fIng: o.fIng, lectIng: L, kmIng: isKmU(u) ? L : num(o.kmIng), tipo: P ? 'Preventivo' : o.tipo, motivo: P ? `Preventivo ${o.servPlan}${o.motivo ? ' · ' + o.motivo : ''}` : o.motivo, servPlan: P ? o.servPlan : '', obsPrev: P ? o.motivo : '', mecAsig: o.mecAsig, condIng: o.condIng, conductor: o.conductor, reg: o.reg, faltaban: s && s.f != null ? s.f : null, ts: Date.now() };
   if (!ingEdit && inTallerTipo(u.code, P)) { toast(u.code + (P ? ' ya tiene un preventivo abierto.' : ' ya tiene un ingreso por falla abierto.') + ' Dele salida primero.'); return; }
   const id = ingEdit;
   const ok = await write(async () => {
@@ -807,6 +815,7 @@ fI.addEventListener('submit', async e => {
     for (const fid of delFotos) await db.doc('fotos/' + fid).delete();
     for (const d of newFotos) await db.collection('fotos').add({ ingresoId: ref.id, unidad: u.code, tipo: 'ingreso', data: d, ts: Date.now() });
     if (L != null && (!u.curF || o.fIng.slice(0, 10) >= u.curF)) await setEst(u.code, { cur: L, curF: o.fIng.slice(0, 10) });
+    if (!isKmU(u) && rec.kmIng != null) await setKm(unit(u.code), rec.kmIng, o.fIng.slice(0, 10));
   }, fI.querySelector('[type=submit]'));
   if (ok) { toast(id ? 'Orden actualizada.' : `Orden de ${u.code} registrada.`); resetIng(); location.hash = 'taller'; }
 });
@@ -814,7 +823,7 @@ function editIng(id) {
   const r = ING.find(x => x.id === id); if (!r) return;
   location.hash = 'ingreso'; ingEdit = id;
   const P = r.tipo === 'Preventivo'; setMode(P ? 'P' : 'C');
-  for (const k of ['unidad','fIng','lectIng','condIng','conductor','reg','mecAsig']) if (fI[k]) fI[k].value = r[k] ?? '';
+  for (const k of ['unidad','fIng','lectIng','kmIng','condIng','conductor','reg','mecAsig']) if (fI[k]) fI[k].value = r[k] ?? '';
   fI.taller.value = r.taller || 'Interno';
   if (P) { fI.servPlan.value = r.servPlan || 'Servicio A'; fI.motivo.value = r.obsPrev ?? ''; } else { fI.tipo.value = r.tipo || 'Correctivo'; fI.motivo.value = r.motivo || ''; }
   $('#fIngT').textContent = (P ? 'Editar preventivo de ' : 'Editar ingreso de ') + r.unidad; $('#ingCancel').hidden = false; ingPreview(); fI.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -971,10 +980,10 @@ function llOrden(ingId, keep) {
   const r = ING.find(x => x.id === ingId); if (!r) return; const u = unit(r.unidad); if (!u) { toast('Unidad no encontrada en el catálogo.'); return; }
   const mt = {}; LL.filter(l => l.unidad === u.code && !l.fRet).forEach(l => mt[l.pos] = l);
   const ps = layout(u).flatMap(x => x[1]); Object.keys(mt).forEach(p => { if (!ps.includes(p)) ps.push(p); });
-  const L = r.lectIng ?? u.cur;
+  const KM = isKmU(u), L = KM ? (r.lectIng ?? u.cur) : (r.kmIng ?? null);
   const news = LL.filter(l => l.ingresoId === ingId), reps = REPLL.filter(x => x.ingresoId === ingId);
-  openOv(`<h2>🛞 Llantas · ${esc(u.code)}</h2><p class="meta">Orden del ${esc(fD(r.fIng))} · lectura de ingreso ${nf(L)} ${esc(u.medida)}</p>
-  <div class="tblw scroll" style="margin-bottom:10px"><table><tbody>${ps.map(p => { const l = mt[p]; return `<tr><td><b>${esc(p)}</b></td><td>${l ? `${esc(l.marca)} ${esc(l.modelo || '')}<div class="meta">desde ${esc(fD(l.fInst))}${llRec(l) != null ? ' · ' + nf(llRec(l)) + ' ' + esc(l.um) : ''}${REPLL.some(x => x.llantaId === l.id) ? ' · ' + REPLL.filter(x => x.llantaId === l.id).length + ' reparación(es)' : ''}</div>` : '<span class="meta">Sin llanta registrada</span>'}</td><td><div class="actions" style="margin:0">${l ? `<button type="button" class="btn ghost sm" data-lo="rep|${esc(p)}">Reparar</button><button type="button" class="btn pri sm" data-lo="cam|${esc(p)}">Cambiar</button>` : `<button type="button" class="btn pri sm" data-lo="ins|${esc(p)}">Instalar</button>`}</div></td></tr>`; }).join('')}</tbody></table></div>
+  openOv(`<h2>🛞 Llantas · ${esc(u.code)}</h2><p class="meta">Orden del ${esc(fD(r.fIng))} · ${L != null ? 'odómetro de ingreso ' + nf(L) + ' km' : 'sin kilometraje en el ingreso'}</p>
+  <div class="tblw scroll" style="margin-bottom:10px"><table><tbody>${ps.map(p => { const l = mt[p]; return `<tr><td><b>${esc(p)}</b></td><td>${l ? `${esc(l.marca)} ${esc(l.modelo || '')}<div class="meta">desde ${esc(fD(l.fInst))}${llRec(l) != null ? ' · ' + nf(llRec(l)) + ' km' : l.lectInst == null ? ' · falta km' : ''}${REPLL.some(x => x.llantaId === l.id) ? ' · ' + REPLL.filter(x => x.llantaId === l.id).length + ' reparación(es)' : ''}</div>` : '<span class="meta">Sin llanta registrada</span>'}</td><td><div class="actions" style="margin:0">${l ? `<button type="button" class="btn ghost sm" data-lo="rep|${esc(p)}">Reparar</button><button type="button" class="btn pri sm" data-lo="cam|${esc(p)}">Cambiar</button>` : `<button type="button" class="btn pri sm" data-lo="ins|${esc(p)}">Instalar</button>`}</div></td></tr>`; }).join('')}</tbody></table></div>
   <div id="loForm"></div>
   ${news.length || reps.length ? `<h3>Hecho en esta orden</h3><ul>${news.map(l => `<li>Instalada en ${esc(l.pos)}: ${esc(l.marca)} ${esc(l.modelo || '')}${CAN.cost && l.costo != null ? ' · ' + money(l.costo) : ''}</li>`).join('')}${reps.map(x => `<li>Reparación en ${esc(x.pos)}: ${esc(x.tipo)}${x.nota ? ' · ' + esc(x.nota) : ''}${CAN.cost && x.costo != null ? ' · ' + money(x.costo) : ''}</li>`).join('')}</ul>` : ''}`, b => {
     const show = (a, p) => {
@@ -984,25 +993,29 @@ function llOrden(ingId, keep) {
         <label>Nota<input name="nota" placeholder="Clavo en banda, parche interior…"></label>
         <div class="actions"><button class="btn pri" type="submit">Guardar reparación</button><button class="btn ghost" type="button" data-locancel>Cancelar</button></div></form>`;
       else box.innerHTML = `<form id="fLo" class="card" autocomplete="off"><h3 style="margin-top:0">${a === 'cam' ? 'Cambiar' : 'Instalar'} llanta · ${esc(p)}</h3>
-        ${a === 'cam' ? `<p class="meta">Sale: ${esc(l.marca)} ${esc(l.modelo || '')}, instalada ${esc(fD(l.fInst))} con ${nf(l.lectInst)} ${esc(l.um)}. Se retira con la lectura de ingreso (${nf(L)} ${esc(u.medida)}).</p>
+        ${a === 'cam' ? `<p class="meta">Sale: ${esc(l.marca)} ${esc(l.modelo || '')}, instalada ${esc(fD(l.fInst))}${l.lectInst != null ? ' con ' + nf(l.lectInst) + ' km' : ' (falta km de instalación)'}.</p>
         <div class="row2"><label>Motivo del retiro<select name="motivo">${opts(MOTIVOS)}</select></label><label>Prof. final de la que sale (mm)<input type="number" name="profFin" min="0" step="any" inputmode="decimal"></label></div>` : ''}
         <div class="row2"><label>Marca<input name="marca" list="dlMarca" required></label><label>Modelo / diseño<input name="modelo"></label></div>
         <div class="row2"><label>Medida<input name="medida" placeholder="11R22.5"></label><label>N° serie / DOT<input name="serie"></label></div>
         <div class="row2"><label>Condición<select name="cond"><option>Nueva</option><option>Reencauche</option><option>Usada</option></select></label><label>Prof. de banda (mm)<input type="number" name="profIni" min="0" step="any" inputmode="decimal"></label></div>
-        <label class="cost">Costo de la llanta ($)<input type="number" name="costo" min="0" step="0.01" inputmode="decimal"></label>
+        <div class="row2"><label>Kilometraje del odómetro (km)<input type="number" name="km" min="0" step="any" inputmode="decimal" required></label><label class="cost">Costo de la llanta ($)<input type="number" name="costo" min="0" step="0.01" inputmode="decimal"></label></div>
         <div class="actions"><button class="btn pri" type="submit">Guardar</button><button class="btn ghost" type="button" data-locancel>Cancelar</button></div></form>`;
       const f = $('#fLo', b);
+      if (f.km) f.km.value = L ?? '';
       if (a === 'cam') { f.marca.value = l.marca || ''; f.modelo.value = l.modelo || ''; f.medida.value = l.medida || ''; }
       $('[data-locancel]', b).addEventListener('click', () => { box.innerHTML = ''; });
       f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       f.addEventListener('submit', async e => {
         e.preventDefault(); const o = fd(f); const fecha = today(); const reg = store.get('reg');
-        if (a !== 'rep' && L == null) { toast('La orden no tiene lectura de ingreso.'); return; }
-        if (a === 'cam' && l.lectInst != null && L < l.lectInst) { toast(`La lectura de ingreso (${nf(L)}) es menor que la de instalación de la llanta (${nf(l.lectInst)}). Revise la lectura del ingreso.`); return; }
+        const K = a === 'rep' ? null : num(o.km);
+        if (a !== 'rep' && K == null) { toast('Escriba el kilometraje del odómetro.'); return; }
+        if (a === 'cam' && l.lectInst != null && K < l.lectInst) { toast(`El kilometraje (${nf(K)} km) es menor que el de instalación de la llanta (${nf(l.lectInst)} km). Revíselo.`); return; }
         const ok = await write(async () => {
           if (a === 'rep') { await cAdd('repLlantas', { llantaId: l.id, ingresoId: ingId, unidad: u.code, pos: p, tipo: o.tipo, nota: o.nota, costo: CAN.cost ? num(o.costo) : null, fecha, reg, ts: Date.now() }); return; }
-          if (a === 'cam') await db.doc('llantas/' + l.id).update({ fRet: fecha, lectRet: L, profFin: num(o.profFin), motivo: o.motivo, obsRet: 'Cambio en orden de taller', ingresoRet: ingId, ts: Date.now() });
-          await cAdd('llantas', { unidad: u.code, um: u.medida, pos: p, fInst: fecha, lectInst: L, profIni: num(o.profIni), marca: o.marca, modelo: o.modelo, medida: o.medida, serie: o.serie, cond: o.cond, costo: CAN.cost ? num(o.costo) : null, obs: '', reg, ingresoId: ingId, ts: Date.now() });
+          if (a === 'cam') await db.doc('llantas/' + l.id).update({ fRet: fecha, lectRet: K, profFin: num(o.profFin), motivo: o.motivo, obsRet: 'Cambio en orden de taller', ingresoRet: ingId, ts: Date.now() });
+          await cAdd('llantas', { unidad: u.code, um: 'km', pos: p, fInst: fecha, lectInst: K, profIni: num(o.profIni), marca: o.marca, modelo: o.modelo, medida: o.medida, serie: o.serie, cond: o.cond, costo: CAN.cost ? num(o.costo) : null, obs: '', reg, ingresoId: ingId, ts: Date.now() });
+          if (!KM && r.kmIng == null) await db.doc('ingresos/' + ingId).update({ kmIng: K, ts: Date.now() });
+          await setKm(unit(u.code), K, (r.fIng || fecha).slice(0, 10));
         }, f.querySelector('[type=submit]'));
         if (ok) { toast(a === 'rep' ? `Reparación registrada en ${p}.` : a === 'cam' ? `Llanta cambiada en ${p}.` : `Llanta instalada en ${p}.`); setTimeout(() => llOrden(ingId), 400); }
       });
@@ -1379,9 +1392,9 @@ $('#posMore').addEventListener('click', () => { showAll = !showAll; renderPos();
 
 function llDetHtml(l) {
   const r = llRec(l);
-  const kv = [['Posición', l.pos], ['Marca / modelo', [l.marca, l.modelo].filter(Boolean).join(' ')], ['Medida', l.medida], ['Condición', l.cond], ['Serie / DOT', l.serie], ['Costo', CAN.cost && l.costo != null ? '$' + l.costo.toFixed(2) : ''], ['Instalada', `${fD(l.fInst)} · ${nf(l.lectInst)} ${l.um}`], ['Prof. inicial', l.profIni != null ? l.profIni + ' mm' : ''], [l.fRet ? 'Retirada' : 'Recorrido hasta hoy', l.fRet ? `${fD(l.fRet)} · ${nf(l.lectRet)} ${l.um}` : (r != null ? `${nf(r)} ${l.um}` : 'Sin lectura nueva')]];
-  if (l.fRet) kv.push(['Recorrido total', r != null ? `${nf(r)} ${l.um}` : '—'], ['Motivo de retiro', l.motivo || '']);
-  if (CAN.cost && l.costo && r > 0) kv.push(['Costo por ' + l.um, '$' + (l.costo / r).toFixed(3)]);
+  const kv = [['Posición', l.pos], ['Marca / modelo', [l.marca, l.modelo].filter(Boolean).join(' ')], ['Medida', l.medida], ['Condición', l.cond], ['Serie / DOT', l.serie], ['Costo', CAN.cost && l.costo != null ? '$' + l.costo.toFixed(2) : ''], ['Instalada', `${fD(l.fInst)} · ${l.lectInst != null ? nf(l.lectInst) + ' km' : 'falta km'}`], ['Prof. inicial', l.profIni != null ? l.profIni + ' mm' : ''], [l.fRet ? 'Retirada' : 'Recorrido hasta hoy', l.fRet ? `${fD(l.fRet)} · ${nf(l.lectRet)} km` : (r != null ? `${nf(r)} km` : l.lectInst == null ? 'Falta km de instalación' : 'Sin kilometraje nuevo')]];
+  if (l.fRet) kv.push(['Recorrido total', r != null ? `${nf(r)} km` : '—'], ['Motivo de retiro', l.motivo || '']);
+  if (CAN.cost && l.costo && r > 0) kv.push(['Costo por km', '$' + (l.costo / r).toFixed(3)]);
   if (l.obs) kv.push(['Observaciones', l.obs]);
   const rp = REPLL.filter(x => x.llantaId === l.id); if (rp.length) kv.push(['Reparaciones', rp.map(x => fD(x.fecha) + ' ' + x.tipo).join(' · ')]);
   return `<div class="kv">${kv.filter(x => x[1]).map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>
@@ -1403,14 +1416,13 @@ function renderMine() {
   if (prev && (prev === '__all' || all.some(l => l.id === prev))) sel.value = prev;
   const v = sel.value;
   $('#llDet').innerHTML = !v ? '' : v === '__all'
-    ? `<div class="tblw" style="margin-bottom:10px"><table><tbody>${on.map(l => { const r = llRec(l); return `<tr><td><b>${esc(l.pos)}</b><div class="meta">${esc(l.marca)} ${esc(l.modelo || '')}${l.serie ? ' · ' + esc(l.serie) : ''}</div></td><td class="n">${esc(fD(l.fInst))}<div class="meta">${r != null ? nf(r) + ' ' + esc(l.um) : '—'}</div></td></tr>`; }).join('')}</tbody></table></div>`
+    ? `<div class="tblw" style="margin-bottom:10px"><table><tbody>${on.map(l => { const r = llRec(l); return `<tr><td><b>${esc(l.pos)}</b><div class="meta">${esc(l.marca)} ${esc(l.modelo || '')}${l.serie ? ' · ' + esc(l.serie) : ''}</div></td><td class="n">${esc(fD(l.fInst))}<div class="meta">${r != null ? nf(r) + ' km' : l.lectInst == null ? 'falta km' : '—'}</div></td></tr>`; }).join('')}</tbody></table></div>`
     : llDetHtml(all.find(l => l.id === v));
 }
 $('#llSel').addEventListener('change', renderMine);
 function llPreview() {
   const u = unit(fL.unidad.value);
-  $$('#fLl .um').forEach(x => x.textContent = u ? u.medida : 'h / km');
-  if (u && !llEdit && u.cur != null) fL.lectInst.placeholder = 'Última: ' + nf(u.cur);
+  if (u && !llEdit) fL.lectInst.placeholder = kmCur(u) != null ? 'Último: ' + nf(kmCur(u)) + ' km' : (isKmU(u) ? '' : 'Odómetro de la unidad');
   const on = u ? LL.filter(l => l.unidad === u.code && !l.fRet) : [];
   const n = EJES[u?.code];
   $('#llInfo').innerHTML = fL.unidad.value && !u ? 'Unidad no encontrada.' : u ? `<b>${esc(u.equipo)}</b>${n ? ` · ${n} ejes` : ''} · ${on.length} llanta(s) montada(s) registrada(s). Use <b>Todas</b> para enllantar la unidad completa.` : '';
@@ -1430,13 +1442,13 @@ fL.addEventListener('submit', async e => {
   if (occ.length && !doRet) { toast('Hay posiciones con llanta montada. Marque "retirar" o quítelas de la selección.'); return; }
   const series = {}; $$('#serieBox input').forEach(i => series[i.dataset.p] = i.value.trim());
   const L = num(o.lectInst);
-  const base = { unidad: u.code, um: u.medida, fInst: o.fInst, lectInst: L, profIni: num(o.profIni), marca: o.marca, modelo: o.modelo, medida: o.medida, cond: o.cond, costo: num(o.costo), obs: o.obs, reg: o.reg };
+  const base = { unidad: u.code, um: 'km', fInst: o.fInst, lectInst: L, profIni: num(o.profIni), marca: o.marca, modelo: o.modelo, medida: o.medida, cond: o.cond, costo: num(o.costo), obs: o.obs, reg: o.reg };
   const id = llEdit; const many = selPos.length; const motivo = $('#posRetMot').value;
   const ok = await write(async () => {
     for (const p of occ) { const old = mt[p]; if (L != null && old.lectInst != null && L < old.lectInst) throw { message: `la lectura es menor que la de instalación de la llanta en ${p}` }; await db.doc('llantas/' + old.id).update({ fRet: o.fInst, lectRet: L, motivo, obsRet: 'Retirada al registrar llanta nueva', ts: Date.now() }); }
     if (id) { const old = LL.find(x => x.id === id) || {}; const { id: _, ...rest } = old; await cSet('llantas', id, { ...rest, ...base, pos: selPos[0], serie: series[selPos[0]] || '', ts: Date.now() }); }
     else { const lote = many > 1 ? Date.now().toString(36) : ''; for (const p of selPos) await cAdd('llantas', { ...base, pos: p, serie: series[p] || '', lote, ts: Date.now() }); }
-    if (L != null && (!u.curF || o.fInst >= u.curF) && (u.cur == null || L >= u.cur)) await setEst(u.code, { cur: L, curF: o.fInst });
+    await setKm(u, L, o.fInst);
   }, $('#llSubmit'));
   if (ok) { toast(id ? 'Llanta actualizada.' : many > 1 ? `${many} llantas registradas en ${u.code}${occ.length ? ` · ${occ.length} retiradas` : ''}.` : `Llanta registrada en ${u.code} · ${selPos[0]}.`); resetLl(); }
 });
@@ -1448,23 +1460,23 @@ function editLl(id) {
   const si = $('#serieBox input'); if (si) si.value = r.serie || '';
   llPreview(); fL.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-const llRec = l => { if (l.lectInst == null) return null; if (l.fRet) return l.lectRet != null ? l.lectRet - l.lectInst : null; const u = unit(l.unidad); return u && u.cur != null && u.cur >= l.lectInst ? u.cur - l.lectInst : null; };
+const llRec = l => { if (l.lectInst == null) return null; if (l.fRet) return l.lectRet != null ? l.lectRet - l.lectInst : null; const c = kmCur(unit(l.unidad)); return c != null && c >= l.lectInst ? c - l.lectInst : null; };
 function retirar(id) {
-  const l = LL.find(x => x.id === id); if (!l) return; const u = unit(l.unidad) || { medida: l.um, cur: null };
-  openOv(`<h2>${l.fRet ? 'Editar retiro' : 'Retirar llanta'} · ${esc(l.unidad)}</h2><p class="meta">${esc(l.pos)} · ${esc(l.marca)} ${esc(l.modelo || '')} ${esc(l.serie || '')} · instalada ${esc(fD(l.fInst))} con ${nf(l.lectInst)} ${esc(l.um)}</p>
-  <form id="fRet" autocomplete="off"><div class="row2"><label>Fecha de retiro<input type="date" name="fRet" required></label><label>Lectura al retirar (${esc(l.um)})<input type="number" name="lectRet" step="any" min="0" inputmode="decimal" required></label></div>
+  const l = LL.find(x => x.id === id); if (!l) return; const u = unit(l.unidad);
+  openOv(`<h2>${l.fRet ? 'Editar retiro' : 'Retirar llanta'} · ${esc(l.unidad)}</h2><p class="meta">${esc(l.pos)} · ${esc(l.marca)} ${esc(l.modelo || '')} ${esc(l.serie || '')} · instalada ${esc(fD(l.fInst))}${l.lectInst != null ? ' con ' + nf(l.lectInst) + ' km' : ' · falta km de instalación (edítela para ponerlo)'}</p>
+  <form id="fRet" autocomplete="off"><div class="row2"><label>Fecha de retiro<input type="date" name="fRet" required></label><label>Kilometraje al retirar (km)<input type="number" name="lectRet" step="any" min="0" inputmode="decimal" required></label></div>
   <div class="row2"><label>Prof. final (mm)<input type="number" name="profFin" step="any" min="0" inputmode="decimal"></label><label>Motivo<select name="motivo">${MOTIVOS.map(m => `<option>${esc(m)}</option>`).join('')}</select></label></div>
   <label>Observaciones<textarea name="obsRet" rows="2"></textarea></label><div class="hint" id="retCalc"></div>
   <div class="actions"><button class="btn pri" type="submit">Guardar retiro</button><button class="btn ghost" type="button" data-close>Cancelar</button>${l.fRet && CAN.edit ? '<button class="btn ghost" type="button" data-undo>Volver a "montada"</button>' : ''}</div></form>`, b => {
     const f = $('#fRet', b);
-    f.fRet.value = l.fRet || today(); f.lectRet.value = l.lectRet ?? u.cur ?? ''; f.profFin.value = l.profFin ?? ''; f.motivo.value = l.motivo || 'Desgaste normal'; f.obsRet.value = l.obsRet || '';
-    const calc = () => { const L = num(f.lectRet.value); $('#retCalc', b).innerHTML = L != null && l.lectInst != null ? `Recorrido: <b>${nf(L - l.lectInst)} ${esc(l.um)}</b>${l.costo && L > l.lectInst ? ` · costo por ${esc(l.um)}: <b>$${(l.costo / (L - l.lectInst)).toFixed(3)}</b>` : ''}` : ''; };
+    f.fRet.value = l.fRet || today(); f.lectRet.value = l.lectRet ?? kmCur(u) ?? ''; f.profFin.value = l.profFin ?? ''; f.motivo.value = l.motivo || 'Desgaste normal'; f.obsRet.value = l.obsRet || '';
+    const calc = () => { const L = num(f.lectRet.value); $('#retCalc', b).innerHTML = L != null && l.lectInst != null ? `Recorrido: <b>${nf(L - l.lectInst)} km</b>${l.costo && L > l.lectInst ? ` · costo por km: <b>$${(l.costo / (L - l.lectInst)).toFixed(3)}</b>` : ''}` : ''; };
     f.addEventListener('input', calc); calc();
     $('[data-close]', b).addEventListener('click', closeOv);
     const un = $('[data-undo]', b); un && un.addEventListener('click', async () => { if (await write(() => db.doc('llantas/' + id).update({ fRet: null, lectRet: null, profFin: null, motivo: null, obsRet: null, ts: Date.now() }), un)) { closeOv(); toast('La llanta vuelve a estar montada.'); } });
     f.addEventListener('submit', async e => { e.preventDefault(); const o = fd(f); const L = num(o.lectRet);
       if (l.lectInst != null && L < l.lectInst) { toast('La lectura de retiro es menor que la de instalación.'); return; }
-      if (await write(async () => { await db.doc('llantas/' + id).update({ fRet: o.fRet, lectRet: L, profFin: num(o.profFin), motivo: o.motivo, obsRet: o.obsRet, ts: Date.now() }); const cu = unit(l.unidad); if (cu && (!cu.curF || o.fRet >= cu.curF) && (cu.cur == null || L >= cu.cur)) await setEst(l.unidad, { cur: L, curF: o.fRet }); }, f.querySelector('[type=submit]'))) { closeOv(); toast('Retiro registrado.'); } });
+      if (await write(async () => { await db.doc('llantas/' + id).update({ fRet: o.fRet, lectRet: L, profFin: num(o.profFin), motivo: o.motivo, obsRet: o.obsRet, ts: Date.now() }); await setKm(unit(l.unidad), L, o.fRet); }, f.querySelector('[type=submit]'))) { closeOv(); toast('Retiro registrado.'); } });
   });
 }
 
@@ -1480,7 +1492,7 @@ function groupHtml(list, ret, q) {
     const last = ls.map(l => ret ? l.fRet : l.fInst).filter(Boolean).sort().pop();
     const marcas = [...new Set(ls.map(l => l.marca).filter(Boolean))].join(', ');
     return `<details class="grp" data-k="${esc(k)}"${OPEN.has(k) || (q && units.length === 1) ? ' open' : ''}><summary><b>${esc(code)}</b><span class="meta">${esc(u.equipo || '')}</span><span class="pill">${ls.length} llanta${ls.length === 1 ? '' : 's'}</span><span class="meta gs">${esc(marcas)} · ${ret ? 'último retiro' : 'última instalación'} ${esc(fD(last))}</span></summary>
-    <div class="scroll"><table class="stack"><thead><tr><th>Posición</th><th>Llanta</th><th>${ret ? 'Instalada → retirada' : 'Instalada'}</th><th class="n">Recorrido</th>${ret ? '<th>Motivo</th>' : ''}<th></th></tr></thead><tbody>${ls.map(l => { const r = llRec(l); return `<tr><td><b>${esc(l.pos)}</b></td><td>${esc(l.marca)} ${esc(l.modelo || '')}<div class="meta">${esc([l.medida, l.cond, l.serie].filter(Boolean).join(' · '))}</div></td><td>${ret ? `${esc(fD(l.fInst))} → ${esc(fD(l.fRet))}` : esc(fD(l.fInst))}<div class="meta">${ret ? esc(dur(l.fInst, l.fRet)) : nf(l.lectInst) + ' ' + esc(l.um)}</div></td><td class="n">${r != null ? nf(r) + ' ' + esc(l.um) : '—'}</td>${ret ? `<td>${esc(l.motivo || '')}</td>` : ''}<td><div class="actions" style="margin:0">${ret ? `<button class="btn ghost sm can-edit" data-ret="${esc(l.id)}">Editar</button>` : `<button class="btn pri sm can-llantas" data-ret="${esc(l.id)}">Retirar</button><button class="btn ghost sm can-edit" data-edit-ll="${esc(l.id)}">Editar</button>`}</div></td></tr>`; }).join('')}</tbody></table></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Posición</th><th>Llanta</th><th>${ret ? 'Instalada → retirada' : 'Instalada'}</th><th class="n">Recorrido</th>${ret ? '<th>Motivo</th>' : ''}<th></th></tr></thead><tbody>${ls.map(l => { const r = llRec(l); return `<tr><td><b>${esc(l.pos)}</b></td><td>${esc(l.marca)} ${esc(l.modelo || '')}<div class="meta">${esc([l.medida, l.cond, l.serie].filter(Boolean).join(' · '))}</div></td><td>${ret ? `${esc(fD(l.fInst))} → ${esc(fD(l.fRet))}` : esc(fD(l.fInst))}<div class="meta">${ret ? esc(dur(l.fInst, l.fRet)) : (l.lectInst != null ? nf(l.lectInst) + ' km' : '<span class="warn-t">falta km</span>')}</div></td><td class="n">${r != null ? nf(r) + ' km' : '—'}</td>${ret ? `<td>${esc(l.motivo || '')}</td>` : ''}<td><div class="actions" style="margin:0">${ret ? `<button class="btn ghost sm can-edit" data-ret="${esc(l.id)}">Editar</button>` : `<button class="btn pri sm can-llantas" data-ret="${esc(l.id)}">Retirar</button><button class="btn ghost sm can-edit" data-edit-ll="${esc(l.id)}">Editar</button>`}</div></td></tr>`; }).join('')}</tbody></table></div>
     ${ret ? '' : `<div class="actions" style="padding:0 12px 12px"><button class="btn ghost sm" data-ficha="${esc(code)}">Ver ficha de la unidad</button></div>`}</details>`;
   }).join('');
 }
@@ -1493,9 +1505,9 @@ function renderLl() {
   const ret = LL.filter(l => l.fRet && match(l)).sort((a, b) => (b.fRet || '').localeCompare(a.fRet || ''));
   $('#lrGroups').innerHTML = groupHtml(ret, true, q);
   const g = {};
-  LL.filter(l => l.fRet && llRec(l) > 0).forEach(l => { const k = (l.marca || 'Sin marca') + '|' + l.um; const x = g[k] ||= { marca: l.marca || 'Sin marca', um: l.um, n: 0, rec: 0, costo: 0, recC: 0 }; x.n++; x.rec += llRec(l); if (l.costo) { x.costo += l.costo; x.recC += llRec(l); } });
+  LL.filter(l => l.fRet && llRec(l) > 0).forEach(l => { const k = (l.marca || 'Sin marca'); const x = g[k] ||= { marca: l.marca || 'Sin marca', um: 'km', n: 0, rec: 0, costo: 0, recC: 0 }; x.n++; x.rec += llRec(l); if (l.costo) { x.costo += l.costo; x.recC += llRec(l); } });
   const rows = Object.values(g).sort((a, b) => a.um.localeCompare(b.um) || b.rec / b.n - a.rec / a.n);
-  $('#rTbl tbody').innerHTML = rows.length ? rows.map(x => `<tr><td><b>${esc(x.marca)}</b> <span class="meta">(${esc(x.um)})</span></td><td class="n">${x.n}</td><td class="n">${nf(x.rec / x.n)} ${esc(x.um)}</td><td class="n cost">${x.recC ? '$' + (x.costo / x.recC).toFixed(3) : '—'}</td></tr>`).join('') : '<tr><td colspan="4" class="meta">Aparece cuando se retiren llantas con lectura de instalación y de retiro.</td></tr>';
+  $('#rTbl tbody').innerHTML = rows.length ? rows.map(x => `<tr><td><b>${esc(x.marca)}</b></td><td class="n">${x.n}</td><td class="n">${nf(x.rec / x.n)} ${esc(x.um)}</td><td class="n cost">${x.recC ? '$' + (x.costo / x.recC).toFixed(3) : '—'}</td></tr>`).join('') : '<tr><td colspan="4" class="meta">Aparece cuando se retiren llantas con lectura de instalación y de retiro.</td></tr>';
 }
 $('#lQ').addEventListener('input', renderLl);
 
